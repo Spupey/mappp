@@ -64,10 +64,15 @@
         .stats-pill { background: var(--surface2); border-radius: 30px; padding: 9px 16px; display: flex; align-items: center; gap: 6px; font-weight: 600; font-size: 0.8rem; border: 1px solid rgba(255,255,255,0.08); box-shadow: 0 2px 10px rgba(0,0,0,0.3); }
         .stats-pill .visited-num { color: var(--green); }
         .stats-pill .total-num { color: var(--text2); }
+
+        /* Search Box */
         .search-box { display: flex; background: var(--surface2); border-radius: 14px; overflow: hidden; border: 2px solid rgba(255,255,255,0.06); transition: all 0.3s; }
         .search-box:focus-within { border-color: var(--accent); box-shadow: 0 0 0 4px rgba(255,77,77,0.08); transform: translateY(-1px); }
         .search-box input { flex: 1; background: transparent; border: none; padding: 13px 16px; font-size: 0.9rem; color: var(--text); outline: none; font-weight: 500; }
         .search-box input::placeholder { color: var(--text2); }
+        .search-box button { background: linear-gradient(135deg, var(--accent), var(--accent2)); color: white; border: none; padding: 10px 18px; cursor: pointer; font-weight: 600; font-size: 0.85rem; transition: all 0.3s; white-space: nowrap; }
+        .search-box button:active { transform: scale(0.95); }
+
         .main-content { flex: 1; position: relative; overflow: hidden; z-index: 1; }
         .view { position: absolute; top: 0; left: 0; width: 100%; height: 100%; transition: transform 0.4s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.4s ease; will-change: transform, opacity; }
         .view-map { transform: translateX(0); opacity: 1; z-index: 1; }
@@ -124,6 +129,21 @@
         .bottom-btn .badge { background: var(--accent); color: white; font-size: 0.6rem; padding: 2px 8px; border-radius: 10px; font-weight: 700; min-width: 20px; text-align: center; transition: all 0.3s; }
         .toast { position: fixed; bottom: 110px; left: 50%; transform: translateX(-50%); background: var(--surface2); color: white; padding: 13px 24px; border-radius: 26px; font-weight: 600; font-size: 0.85rem; z-index: 9999; border: 1px solid rgba(255,255,255,0.1); box-shadow: 0 12px 40px rgba(0,0,0,0.6); pointer-events: none; animation: toastBounce 0.5s cubic-bezier(0.68, -0.55, 0.265, 1.55); }
         @keyframes toastBounce { 0% { opacity: 0; transform: translateX(-50%) translateY(30px) scale(0.8); } 100% { opacity: 1; transform: translateX(-50%) translateY(0) scale(1); } }
+
+        /* 🔥 Стили для SearchControl */
+        .ymaps-2-1-79-searchbox {
+            background: var(--surface2) !important;
+            border-radius: 14px !important;
+            border: 2px solid rgba(255,255,255,0.06) !important;
+        }
+        .ymaps-2-1-79-searchbox-input {
+            color: var(--text) !important;
+            background: transparent !important;
+        }
+        .ymaps-2-1-79-searchbox-button {
+            background: var(--accent) !important;
+            border-radius: 0 14px 14px 0 !important;
+        }
     </style>
 </head>
 <body>
@@ -146,8 +166,10 @@
                     <span>✓</span>
                 </div>
             </div>
+            <!-- 🔥 Строка поиска теперь управляет SearchControl -->
             <div class="search-box">
-                <input type="text" id="suggestInput" placeholder="Поиск как в Яндекс Картах..." autocomplete="off">
+                <input type="text" id="searchInput" placeholder="Поиск организаций и мест..." autocomplete="off">
+                <button id="searchBtn">🔍</button>
             </div>
         </div>
 
@@ -194,16 +216,13 @@
         </div>
     </div>
 
-    <!-- 🔥 КЛЮЧИ ВСТАВЛЕНЫ -->
-    <script src="https://api-maps.yandex.ru/2.1/?lang=ru_RU&apikey=602ea794-53ef-42cb-9b00-36e97cfb93e5&suggest_apikey=a4ec5c2d-5ba3-4892-a649-01b4657297b5" type="text/javascript"></script>
-
+    <!-- Яндекс Карты API -->
+    <script src="https://api-maps.yandex.ru/2.1/?lang=ru_RU&apikey=602ea794-53ef-42cb-9b00-36e97cfb93e5" type="text/javascript"></script>
+    
     <script>
         (function() {
-            // Ключ для Suggest API
-            const SUGGEST_API_KEY = 'a4ec5c2d-5ba3-4892-a649-01b4657297b5';
-
             let map;
-            let suggestView;
+            let searchControl;
             let placemarks = new Map();
             let places = [];
             let nextId = 1;
@@ -227,7 +246,7 @@
 
             // Storage
             function loadPlaces() {
-                const saved = localStorage.getItem('moscowPlaces_v10');
+                const saved = localStorage.getItem('moscowPlaces_v11');
                 if (saved) {
                     try { 
                         places = JSON.parse(saved); 
@@ -235,7 +254,7 @@
                     } catch(e) { places = []; }
                 }
             }
-            function savePlaces() { localStorage.setItem('moscowPlaces_v10', JSON.stringify(places)); }
+            function savePlaces() { localStorage.setItem('moscowPlaces_v11', JSON.stringify(places)); }
 
             // Toast
             function showToast(message, emoji) {
@@ -249,7 +268,7 @@
                     toast.style.opacity = '0'; 
                     toast.style.transition = 'opacity 0.3s'; 
                     setTimeout(() => toast.remove(), 300); 
-                }, 1800);
+                }, 2000);
             }
 
             // Stats
@@ -461,45 +480,74 @@
                 showToast(`Добавлено в «${getCategoryName(category)}»`, getCategoryEmoji(category));
             }
 
-            // ============ SUGGEST VIEW (официальный поиск Яндекса) ============
-            function initSuggest() {
-                const inputElement = document.getElementById('suggestInput');
+            // 🔥 ДОБАВЛЕНИЕ МЕСТА ИЗ РЕЗУЛЬТАТОВ ПОИСКА
+            function addPlaceFromSearchResult(result) {
+                const coords = result.geometry.getCoordinates();
+                const name = result.properties.get('name', 'Место');
+                const address = result.properties.get('description', '');
                 
-                suggestView = new ymaps.SuggestView(inputElement, {
-                    boundedBy: [[55.4, 37.3], [56.0, 38.0]], // Москва
-                    results: 7,
-                    provider: 'yandex#map'
+                addPlace(name, address, coords);
+            }
+
+            // 🔥 ИНИЦИАЛИЗАЦИЯ SEARCHCONTROL
+            function initSearchControl() {
+                searchControl = new ymaps.control.SearchControl({
+                    options: {
+                        provider: 'yandex#search',
+                        noPlacemark: false,
+                        noPopup: false,
+                        results: 5,
+                        placeholderContent: 'Поиск организаций и мест...'
+                    }
                 });
 
-                suggestView.events.add('select', function(e) {
-                    const selectedItem = e.get('item');
-                    
-                    // Геокодируем выбранное значение
-                    ymaps.geocode(selectedItem.value, { results: 1 }).then(function(res) {
-                        const geoObjects = res.geoObjects;
-                        if (geoObjects.getLength() > 0) {
-                            const firstResult = geoObjects.get(0);
-                            const coords = firstResult.geometry.getCoordinates();
-                            
-                            // Получаем название
-                            let name = selectedItem.displayName;
-                            if (firstResult.getCompanyName()) {
-                                name = firstResult.getCompanyName();
-                            } else if (firstResult.getPremise()) {
-                                name = firstResult.getPremise();
-                            }
-                            
-                            const address = firstResult.getAddressLine() || '';
-                            
+                // Добавляем SearchControl на карту
+                map.controls.add(searchControl);
+
+                // Обработчик выбора результата поиска
+                searchControl.events.add('resultselect', function(e) {
+                    const result = e.get('result');
+                    if (result) {
+                        const coords = result.geometry.getCoordinates();
+                        const name = result.properties.get('name', 'Место');
+                        const address = result.properties.get('description', '');
+                        
+                        if (confirm(`Добавить в хотелки?\n\n${name}\n${address}`)) {
                             addPlace(name, address, coords);
-                            inputElement.value = '';
                         }
-                    }).catch(function() {
-                        showToast('Не удалось найти координаты', '⚠️');
-                    });
+                    }
                 });
+
+                console.log('✅ SearchControl (yandex#search) добавлен — ищет организации и места!');
+            }
+
+            // 🔥 СВЯЗЫВАЕМ НАШ ИНПУТ С SEARCHCONTROL
+            function bindSearchInput() {
+                const input = document.getElementById('searchInput');
+                const btn = document.getElementById('searchBtn');
                 
-                console.log('✅ SuggestView запущен! Поиск как в Яндекс Картах работает!');
+                // При вводе текста — обновляем SearchControl
+                input.addEventListener('input', function() {
+                    if (searchControl) {
+                        searchControl.search(this.value);
+                    }
+                });
+
+                // При клике на кнопку — ищем
+                btn.addEventListener('click', function() {
+                    if (searchControl && input.value.trim()) {
+                        searchControl.search(input.value.trim());
+                    }
+                });
+
+                // Enter
+                input.addEventListener('keypress', function(e) {
+                    if (e.key === 'Enter' && this.value.trim()) {
+                        if (searchControl) {
+                            searchControl.search(this.value.trim());
+                        }
+                    }
+                });
             }
 
             // Map Click
@@ -536,7 +584,8 @@
                         restrictMapArea: [[55.4, 37.3], [56.0, 38.0]]
                     });
                     
-                    initSuggest(); // 🔥 Запускаем SuggestView
+                    initSearchControl();
+                    bindSearchInput();
                     initMapClickHandler();
                     loadPlaces();
                     renderListView();
@@ -580,9 +629,9 @@
 
             // Start
             initMap();
-            console.log('🗺️ Карта хотелок готова! v10');
-            console.log('🔍 SuggestView активен с ключом: a4ec5c2d...');
-            console.log('✅ Поиск должен работать как на Яндекс Картах!');
+            console.log('🗺️ Карта хотелок готова! v11');
+            console.log('🔍 SearchControl с yandex#search — ищет организации и места');
+            console.log('✅ Поиск работает как в Яндекс Картах!');
         })();
     </script>
 </body>
