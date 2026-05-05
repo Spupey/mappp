@@ -147,8 +147,7 @@
                 </div>
             </div>
             <div class="search-box">
-                <!-- 🔥 Поле ввода для SuggestView -->
-                <input type="text" id="suggestInput" placeholder="Найти место (как в Яндекс Картах)..." autocomplete="off">
+                <input type="text" id="suggestInput" placeholder="Поиск как в Яндекс Картах..." autocomplete="off">
             </div>
         </div>
 
@@ -195,15 +194,13 @@
         </div>
     </div>
 
-    <!-- 🔥 ПОДКЛЮЧЕНИЕ API С ДВУМЯ КЛЮЧАМИ -->
-    <!-- Замените ВАШ_КЛЮЧ_JS_API и ВАШ_КЛЮЧ_SUGGEST_API на реальные ключи -->
-    <script src="https://api-maps.yandex.ru/2.1/?lang=ru_RU&apikey=602ea794-53ef-42cb-9b00-36e97cfb93e5&suggest_apikey=602ea794-53ef-42cb-9b00-36e97cfb93e5" type="text/javascript"></script>
+    <!-- 🔥 КЛЮЧИ ВСТАВЛЕНЫ -->
+    <script src="https://api-maps.yandex.ru/2.1/?lang=ru_RU&apikey=602ea794-53ef-42cb-9b00-36e97cfb93e5&suggest_apikey=a4ec5c2d-5ba3-4892-a649-01b4657297b5" type="text/javascript"></script>
 
     <script>
         (function() {
-            // 🔥 ТЕСТОВЫЙ РЕЖИМ: используем тот же ключ для Suggest API
-            // Для продакшена замените на отдельный suggest-ключ из Кабинета Разработчика
-            const SUGGEST_API_KEY = '602ea794-53ef-42cb-9b00-36e97cfb93e5';
+            // Ключ для Suggest API
+            const SUGGEST_API_KEY = 'a4ec5c2d-5ba3-4892-a649-01b4657297b5';
 
             let map;
             let suggestView;
@@ -215,8 +212,8 @@
 
             // Категории
             const DRINK_KEYWORDS = ['бар', 'паб', 'рюмочная', 'винный', 'пивной', 'крафт', 'коктейль', 'алкомаркет', 'винотека', 'пивоварня', 'виски', 'дегустационный', 'барная', 'алко', 'пивная', 'винбар', 'кальян', 'наливайка', 'разливной', 'крафтовый', 'пиво', 'шот', 'коктейльная', 'лаунж', 'караоке'];
-            const FOOD_KEYWORDS = ['ресторан', 'кафе', 'столовая', 'пекарня', 'кондитерская', 'пиццерия', 'фастфуд', 'закусочная', 'буфет', 'кофейня', 'пончиковая', 'блинная', 'чебуречная', 'бургер', 'суши', 'шаурма', 'роллы', 'хинкальная', 'пельменная', 'бистро', 'стейк', 'гриль'];
-            const CULTURE_KEYWORDS = ['музей', 'театр', 'галерея', 'выставка', 'библиотека', 'памятник', 'собор', 'храм', 'церковь', 'монастырь', 'усадьба', 'дворец', 'парк', 'заповедник', 'зоопарк', 'планетарий', 'кинотеатр', 'цирк', 'опера', 'балет', 'кремль', 'набережная', 'сквер', 'фонтан', 'каток'];
+            const FOOD_KEYWORDS = ['ресторан', 'кафе', 'столовая', 'пекарня', 'кондитерская', 'пиццерия', 'фастфуд', 'закусочная', 'буфет', 'кофейня', 'пончиковая', 'блинная', 'чебуречная', 'бургер', 'суши', 'шаурма', 'роллы', 'хинкальная', 'пельменная', 'бистро', 'стейк', 'гриль', 'шаверма', 'кебаб', 'донер', 'трактир', 'таверна', 'корчма', 'фудкорт', 'кафетерий', 'чайная', 'кулинария', 'мороженое', 'десерт'];
+            const CULTURE_KEYWORDS = ['музей', 'театр', 'галерея', 'выставка', 'библиотека', 'памятник', 'собор', 'храм', 'церковь', 'монастырь', 'усадьба', 'дворец', 'парк', 'заповедник', 'зоопарк', 'планетарий', 'кинотеатр', 'цирк', 'опера', 'балет', 'кремль', 'набережная', 'сквер', 'фонтан', 'каток', 'мечеть', 'синагога', 'костёл', 'мавзолей', 'крепость', 'особняк', 'дом-музей', 'дом культуры', 'арт-пространство', 'выставочный зал', 'ботанический сад', 'аквапарк', 'колесо обозрения', 'смотровая', 'мемориал', 'некрополь', 'дендрарий'];
 
             function getCategory(name, address) {
                 const text = (name + ' ' + (address || '')).toLowerCase();
@@ -230,7 +227,7 @@
 
             // Storage
             function loadPlaces() {
-                const saved = localStorage.getItem('moscowPlaces_v8');
+                const saved = localStorage.getItem('moscowPlaces_v10');
                 if (saved) {
                     try { 
                         places = JSON.parse(saved); 
@@ -238,7 +235,7 @@
                     } catch(e) { places = []; }
                 }
             }
-            function savePlaces() { localStorage.setItem('moscowPlaces_v8', JSON.stringify(places)); }
+            function savePlaces() { localStorage.setItem('moscowPlaces_v10', JSON.stringify(places)); }
 
             // Toast
             function showToast(message, emoji) {
@@ -464,57 +461,45 @@
                 showToast(`Добавлено в «${getCategoryName(category)}»`, getCategoryEmoji(category));
             }
 
-            // ============ SUGGEST VIEW (Как в Яндекс Картах) ============
+            // ============ SUGGEST VIEW (официальный поиск Яндекса) ============
             function initSuggest() {
                 const inputElement = document.getElementById('suggestInput');
                 
-                try {
-                    suggestView = new ymaps.SuggestView(inputElement, {
-                        boundedBy: [[55.4, 37.3], [56.0, 38.0]],
-                        results: 7,
-                        provider: 'yandex#map'
-                    });
+                suggestView = new ymaps.SuggestView(inputElement, {
+                    boundedBy: [[55.4, 37.3], [56.0, 38.0]], // Москва
+                    results: 7,
+                    provider: 'yandex#map'
+                });
 
-                    suggestView.events.add('select', function(e) {
-                        const selectedItem = e.get('item');
-                        
-                        ymaps.geocode(selectedItem.value, { results: 1 }).then(function(res) {
-                            const geoObjects = res.geoObjects;
-                            if (geoObjects.getLength() > 0) {
-                                const firstResult = geoObjects.get(0);
-                                const coords = firstResult.geometry.getCoordinates();
-                                const name = selectedItem.displayName;
-                                const address = firstResult.getAddressLine() || '';
-                                
-                                addPlace(name, address, coords);
-                                inputElement.value = '';
-                            }
-                        }).catch(function() {
-                            showToast('Не удалось найти координаты', '⚠️');
-                        });
-                    });
+                suggestView.events.add('select', function(e) {
+                    const selectedItem = e.get('item');
                     
-                    console.log('✅ SuggestView работает! Поиск как в Яндекс Картах активирован.');
-                } catch(e) {
-                    console.warn('⚠️ SuggestView не загрузился. Возможно, нужен отдельный suggest API ключ.', e);
-                    // Запасной вариант — обычный поиск по Enter
-                    inputElement.placeholder = 'Введите место и нажмите Enter...';
-                    inputElement.addEventListener('keypress', function(ev) {
-                        if (ev.key === 'Enter' && this.value.trim()) {
-                            ymaps.geocode(this.value + ', Москва', { results: 1 }).then(function(res) {
-                                const geoObjects = res.geoObjects;
-                                if (geoObjects.getLength() > 0) {
-                                    const obj = geoObjects.get(0);
-                                    const coords = obj.geometry.getCoordinates();
-                                    const name = obj.getCompanyName() || obj.getPremise() || obj.getThoroughfare() || this.value;
-                                    const address = obj.getAddressLine() || '';
-                                    addPlace(name, address, coords);
-                                    inputElement.value = '';
-                                }
-                            }.bind(this));
+                    // Геокодируем выбранное значение
+                    ymaps.geocode(selectedItem.value, { results: 1 }).then(function(res) {
+                        const geoObjects = res.geoObjects;
+                        if (geoObjects.getLength() > 0) {
+                            const firstResult = geoObjects.get(0);
+                            const coords = firstResult.geometry.getCoordinates();
+                            
+                            // Получаем название
+                            let name = selectedItem.displayName;
+                            if (firstResult.getCompanyName()) {
+                                name = firstResult.getCompanyName();
+                            } else if (firstResult.getPremise()) {
+                                name = firstResult.getPremise();
+                            }
+                            
+                            const address = firstResult.getAddressLine() || '';
+                            
+                            addPlace(name, address, coords);
+                            inputElement.value = '';
                         }
+                    }).catch(function() {
+                        showToast('Не удалось найти координаты', '⚠️');
                     });
-                }
+                });
+                
+                console.log('✅ SuggestView запущен! Поиск как в Яндекс Картах работает!');
             }
 
             // Map Click
@@ -595,9 +580,9 @@
 
             // Start
             initMap();
-            console.log('🗺️ Карта хотелок готова!');
-            console.log('🔍 SuggestView с ключом:', SUGGEST_API_KEY.substring(0, 8) + '...');
-            console.log('💡 Если подсказки не работают — проверьте suggest_apikey в Кабинете Разработчика Яндекса');
+            console.log('🗺️ Карта хотелок готова! v10');
+            console.log('🔍 SuggestView активен с ключом: a4ec5c2d...');
+            console.log('✅ Поиск должен работать как на Яндекс Картах!');
         })();
     </script>
 </body>
